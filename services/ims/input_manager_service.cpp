@@ -15,10 +15,19 @@
 
 #include "input_manager_service.h"
 
+#if ENABLE_EVENT_INJECT
+#include <time.h>
+#endif
+
 #include "gfx_utils/graphic_log.h"
+#include "lite_wm_type.h"
 
 namespace OHOS {
 namespace {
+#if ENABLE_EVENT_INJECT
+constexpr int64_t MS_PER_SECOND = 1000;
+constexpr int64_t NS_PER_MILLISECOND = 1000000;
+#endif
 void DeviceStatusCallback(InputDevType type, uint32_t status)
 {
     InputManagerService::GetInstance()->GetDistributer()->DistributeDeviceStatus(type, status);
@@ -28,6 +37,9 @@ InputEventHub* InputManagerService::hub_ = nullptr;
 InputEventDistributer InputManagerService::distributer_;
 pthread_t InputManagerService::distributerThread_ = -1;
 int32_t InputManagerService::distributerThreadCreated_;
+#if ENABLE_EVENT_INJECT
+std::atomic<bool> InputManagerService::eventInjectDistributerRunning_ {false};
+#endif
 std::queue<RawEvent> InputManagerService::eventQueue_;
 pthread_mutex_t InputManagerService::lock_;
 pthread_cond_t InputManagerService::nonEmpty_;
@@ -79,8 +91,47 @@ void InputManagerService::ReadCallback(const RawEvent* event)
     pthread_cond_signal(&nonEmpty_);
 }
 
+#if ENABLE_EVENT_INJECT
+void InputManagerService::PushInjectedRawEvent(const RawEvent& event)
+{
+    pthread_mutex_lock(&lock_);
+    while (eventQueue_.size() == MAX_EVENT_SIZE) {
+        pthread_cond_wait(&nonFull_, &lock_);
+    }
+    // push injected events into the same queue as hardware events
+    eventQueue_.push(event);
+    pthread_mutex_unlock(&lock_);
+    pthread_cond_signal(&nonEmpty_);
+}
+
+bool InputManagerService::InjectEvent(const RawEvent& event)
+{
+    if ((event.type == InputDevType::INDEV_TYPE_UNKNOWN) || (event.state > 1)) {
+        GRAPHIC_LOGE("InjectEvent invalid event, type=%d, state=%u",
+            static_cast<int32_t>(event.type), event.state);
+        return false;
+    }
+    if (!eventInjectDistributerRunning_) {
+        GRAPHIC_LOGE("distributer is not running, InjectEvent failed!");
+        return false;
+    }
+    RawEvent injectEvent = event;
+    struct timespec ts = {};
+    (void)clock_gettime(CLOCK_MONOTONIC, &ts);
+    injectEvent.timestamp = static_cast<int32_t>(static_cast<int64_t>(ts.tv_sec) * MS_PER_SECOND +
+                                                 ts.tv_nsec / NS_PER_MILLISECOND);
+    GRAPHIC_LOGI("InjectEvent, type=%d, state=%u, timestamp=%d",
+        static_cast<int32_t>(injectEvent.type), injectEvent.state, injectEvent.timestamp);
+    PushInjectedRawEvent(injectEvent);
+    return true;
+}
+#endif
+
 void* InputManagerService::Distribute(void* args)
 {
+#if ENABLE_EVENT_INJECT
+    eventInjectDistributerRunning_ = true;
+#endif
     GRAPHIC_LOGI("InputManagerService::Distribute Ready to read distribute!");
     // The batch is bounded by the queue capacity (MAX_EVENT_SIZE); the buffer size
     // must not silently rely on MAX_INPUT_DEVICE_NUM happening to be equal to it.
