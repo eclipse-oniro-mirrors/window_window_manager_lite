@@ -16,6 +16,16 @@
 #include <ohos_errno.h>
 #include <ohos_init.h>
 
+#if ENABLE_EVENT_INJECT
+#include <stddef.h>
+#include <stdint.h>
+
+#include "command_runner.h"
+#include "securec.h"
+#include "serializer.h"
+#include "wms_command_ipc.h"
+#endif
+
 #include "feature.h"
 #include "gfx_utils/graphic_log.h"
 #include "input_event_client_proxy.h"
@@ -65,8 +75,38 @@ static TaskConfig GetTaskConfig(Service* service)
     return config;
 }
 
+#if ENABLE_EVENT_INJECT
+// Runs one command line that arrived over IPC inside this (the wms server)
+// process, through the same split / dispatch code the command tools use.
+static int32 InvokeExecCommand(IpcIo* req, IpcIo* reply)
+{
+    int32_t result = WMS_COMMAND_RESULT_FAIL;
+    if (req != nullptr) {
+        size_t len = 0;
+        uint8_t* data = ReadString(req, &len);
+        if ((data != nullptr) && (len > 0) && (len < WMS_COMMAND_LINE_MAX_LEN)) {
+            char line[WMS_COMMAND_LINE_MAX_LEN] = {0};
+            // RunCommandLine tokenizes in place, so it gets this private copy
+            // rather than the shared IpcIo buffer.
+            if (memcpy_s(line, sizeof(line), data, len) == EOK) {
+                result = (RunCommandLine(line) == 0) ? WMS_COMMAND_RESULT_OK : WMS_COMMAND_RESULT_FAIL;
+            }
+        }
+    }
+    if (reply != nullptr) {
+        (void)WriteInt32(reply, result);
+    }
+    return EC_SUCCESS;
+}
+#endif
+
 static int32 Invoke(IServerProxy* iProxy, int funcId, void* origin, IpcIo* req, IpcIo* reply)
 {
+#if ENABLE_EVENT_INJECT
+    if (funcId == LITEIMS_EXEC_COMMAND) {
+        return InvokeExecCommand(req, reply);
+    }
+#endif
     InputEventClientProxy::GetInstance()->ClientRequestHandle(funcId, origin, req, reply);
     return EC_SUCCESS;
 }

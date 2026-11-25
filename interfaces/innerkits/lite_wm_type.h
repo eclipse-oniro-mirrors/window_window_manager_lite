@@ -70,6 +70,14 @@ typedef enum {
     LiteWMS_EUNKNOWN
 } LiteWMSErrorCode;
 
+/**
+ * @brief Enable input event injection, disabled by default.
+ *        Controlled by GN arg window_manager_lite_enable_event_inject.
+ */
+#ifndef ENABLE_EVENT_INJECT
+#define ENABLE_EVENT_INJECT                   0
+#endif
+
 struct CallBackPara {
     int funcId;
     void* data;

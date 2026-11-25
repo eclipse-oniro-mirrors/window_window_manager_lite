@@ -18,6 +18,9 @@
 
 #include <pthread.h>
 #include <queue>
+#if ENABLE_EVENT_INJECT
+#include <atomic>
+#endif
 #include "input_event_distributer.h"
 #include "input_event_hub.h"
 
@@ -41,6 +44,19 @@ public:
      * Delete input manager service.
      */
     static void Stop();
+
+#if ENABLE_EVENT_INJECT
+    /**
+     * @brief Inject a raw event into the input pipeline. The event is pushed
+     *        into the same event queue with hardware events, so it is
+     *        distributed to all listeners as a real input event.
+     *
+     * @param event raw event to inject, its timestamp is overwritten by system.
+     * @returns true when the event is accepted, false when it is invalid or
+     *          the distributer is not running.
+     */
+    static bool InjectEvent(const RawEvent& event);
+#endif
 
     /**
      * @brief Distribute task function.
@@ -71,6 +87,9 @@ public:
 
 private:
     static void ReadCallback(const RawEvent* event);
+#if ENABLE_EVENT_INJECT
+    static void PushInjectedRawEvent(const RawEvent& event);
+#endif
     InputManagerService()
     {
         pthread_mutex_init(&lock_, nullptr);
@@ -88,6 +107,9 @@ private:
     static InputEventDistributer distributer_;
     static pthread_t distributerThread_;
     static int32_t distributerThreadCreated_;
+#if ENABLE_EVENT_INJECT
+    static std::atomic<bool> eventInjectDistributerRunning_;
+#endif
     static std::queue<RawEvent> eventQueue_;
     static pthread_mutex_t lock_;
     static pthread_cond_t nonEmpty_;

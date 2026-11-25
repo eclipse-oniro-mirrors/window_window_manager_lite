@@ -13,11 +13,19 @@ import("//build/lite/config/component/lite_component.gni")
 import("//build/lite/ndk/ndk.gni")
 import("//drivers/peripheral/input/input.gni")
 
+declare_args() {
+  window_manager_lite_enable_event_inject = false
+  window_manager_lite_enable_fps_query = false
+}
+
 lite_component("window_manager_lite") {
   features = [
     ":wms_server",
     ":wms_client",
   ]
+  if (window_manager_lite_enable_event_inject) {
+    features += [ "tool:uinput" ]
+  }
   public_deps = [ ":wms_client" ]
 }
 
@@ -77,6 +85,15 @@ executable("wms_server") {
     "services/wms/samgr_wms.cpp",
     "services/wms/wms.cpp",
   ]
+  # Event injection sources are only compiled when the GN arg is on. With the
+  # arg off, none of this feature (sources, include path, macro) is part of the
+  # build, so the produced wms_server is identical to the one without the patch.
+  if (window_manager_lite_enable_event_inject) {
+    sources += [
+      "tool/uinput_command.cpp",
+      "tool/command_runner.cpp",
+    ]
+  }
   include_dirs = [
     "frameworks/ims",
     "interfaces/innerkits",
@@ -86,6 +103,9 @@ executable("wms_server") {
     "//drivers/peripheral/input/interfaces/include",
     "//third_party/FreeBSD/sys/dev/evdev",
   ]
+  if (window_manager_lite_enable_event_inject) {
+    include_dirs += [ "tool" ]
+  }
   ldflags = [
     "-lstdc++",
     "-lpthread",
@@ -102,8 +122,12 @@ executable("wms_server") {
   deps += commonDeps
   cflags = [ "-Wall" ]
   cflags_cc = cflags
+  defines = []
+  if (window_manager_lite_enable_event_inject) {
+    defines += [ "ENABLE_EVENT_INJECT=1" ]
+  }
   if (drivers_peripheral_input_feature_hotplug_safe_remove) {
-    defines = [ "DRIVERS_PERIPHERAL_INPUT_FEATURE_HOTPLUG_SAFE_REMOVE" ]
+    defines += [ "DRIVERS_PERIPHERAL_INPUT_FEATURE_HOTPLUG_SAFE_REMOVE" ]
   }
 
   sources += imsSources
