@@ -20,7 +20,6 @@
 #endif
 
 #include "gfx_utils/graphic_log.h"
-#include "lite_wm_type.h"
 
 namespace OHOS {
 namespace {
