@@ -19,10 +19,25 @@
 #include <stddef.h>
 #include <stdint.h>
 
-// ENABLE_EVENT_INJECT comes from BUILD.gn: 1 only in targets that compile the
-// event injection feature, undefined/0 everywhere else.
-#if ENABLE_EVENT_INJECT
+/*
+ * Both switches come from BUILD.gn: 1 only in targets that compile the
+ * feature, undefined/0 everywhere else.
+ */
+#ifndef ENABLE_EVENT_INJECT
+#define ENABLE_EVENT_INJECT 0
+#endif
+#ifndef ENABLE_FPS_QUERY
+#define ENABLE_FPS_QUERY 0
+#endif
+
 namespace OHOS {
+/* Same as the service name registered by services/ims/samgr_ims.cpp. */
+constexpr char IMS_SERVICE_NAME_STR[] = "IMS";
+
+/* IpcIo scratch buffer for one call; MAX_IO_SIZE is 8192. */
+constexpr size_t WMS_COMMAND_IPC_SIZE = 512;
+
+#if ENABLE_EVENT_INJECT
 /*
  * Extra funcId of the "IMS" default feature, used by the /bin/uinput tool to
  * reach the wms server. It is defined here (both ends include this header)
@@ -44,14 +59,21 @@ constexpr int32_t WMS_COMMAND_RESULT_OK = 0;
 constexpr int32_t WMS_COMMAND_RESULT_FAIL = 1;
 constexpr int32_t WMS_COMMAND_RESULT_UNSUPPORTED = 2;
 
-/* Same as the service name registered by services/ims/samgr_ims.cpp. */
-constexpr char IMS_SERVICE_NAME_STR[] = "IMS";
-
 /* Command line upper bound, one line of text per IPC call. */
 constexpr size_t WMS_COMMAND_LINE_MAX_LEN = 256;
-
-/* IpcIo scratch buffer for one command line; MAX_IO_SIZE is 8192. */
-constexpr size_t WMS_COMMAND_IPC_SIZE = 512;
-} // namespace OHOS
 #endif // ENABLE_EVENT_INJECT
+
+#if ENABLE_FPS_QUERY
+/*
+ * Extra funcId of the "IMS" default feature, used by the /bin/fps_query tool.
+ * 0 and 1 are taken by LiteIMSCall, 2 by LITEIMS_EXEC_COMMAND when event
+ * injection is enabled; the client and the server of one image must always be
+ * built together.
+ *
+ * Reply payload: int32 status (EC_SUCCESS on success) followed by uint32
+ * renderFps of the last statistical period.
+ */
+constexpr int32_t LITEIMS_QUERY_FPS = 3;
+#endif // ENABLE_FPS_QUERY
+} // namespace OHOS
 #endif // GRAPHIC_LITE_WMS_COMMAND_IPC_H

@@ -42,3 +42,34 @@ executable("uinput") {
   cflags = [ "-Wall" ]
   cflags_cc = cflags
 }
+
+# Render fps query front end of the wms server. Same IPC client shape as
+# uinput, but it takes no argument and prints the value itself, so the result
+# reaches the caller's terminal through hdc shell.
+#
+# It is added to the features of window_manager_lite in the top level BUILD.gn
+# (behind window_manager_lite_enable_fps_query) and lands in /bin. When the GN
+# arg is off this target is not built at all.
+
+executable("fps_query") {
+  sources = [ "fps_query_main.cpp" ]
+
+  include_dirs = [
+    ".",
+    "//foundation/systemabilitymgr/samgr_lite/interfaces/kits/samgr",
+    "//foundation/systemabilitymgr/samgr_lite/interfaces/kits/registry",
+    "//foundation/communication/ipc/interfaces/innerkits/c/ipc/include",
+    "//third_party/bounds_checking_function/include",
+  ]
+
+  deps = [
+    "//foundation/systemabilitymgr/samgr_lite/samgr:samgr",
+    "//foundation/communication/ipc/interfaces/innerkits/c/ipc:ipc_single",
+    "//third_party/bounds_checking_function:libsec_shared",
+  ]
+
+  defines = [ "ENABLE_FPS_QUERY=1" ]
+
+  cflags = [ "-Wall" ]
+  cflags_cc = cflags
+}

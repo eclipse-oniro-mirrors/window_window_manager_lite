@@ -26,6 +26,9 @@ lite_component("window_manager_lite") {
   if (window_manager_lite_enable_event_inject) {
     features += [ "tool:uinput" ]
   }
+  if (window_manager_lite_enable_fps_query) {
+    features += [ "tool:fps_query" ]
+  }
   public_deps = [ ":wms_client" ]
 }
 
@@ -106,6 +109,12 @@ executable("wms_server") {
   if (window_manager_lite_enable_event_inject) {
     include_dirs += [ "tool" ]
   }
+  if (window_manager_lite_enable_fps_query) {
+    include_dirs += [
+      "tool",
+      "services/wms",
+    ]
+  }
   ldflags = [
     "-lstdc++",
     "-lpthread",
@@ -125,6 +134,11 @@ executable("wms_server") {
   defines = []
   if (window_manager_lite_enable_event_inject) {
     defines += [ "ENABLE_EVENT_INJECT=1" ]
+  }
+  if (window_manager_lite_enable_fps_query) {
+    defines += [ "ENABLE_FPS_QUERY=1" ]
+    # HiLog is called directly because ENABLE_GRAPHIC_LOG is off in this product.
+    deps += [ "//base/hiviewdfx/hilog_lite/frameworks/featured:hilog_shared" ]
   }
   if (drivers_peripheral_input_feature_hotplug_safe_remove) {
     defines += [ "DRIVERS_PERIPHERAL_INPUT_FEATURE_HOTPLUG_SAFE_REMOVE" ]
