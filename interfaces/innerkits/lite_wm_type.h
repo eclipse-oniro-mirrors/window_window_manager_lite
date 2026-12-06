@@ -78,6 +78,14 @@ typedef enum {
 #define ENABLE_EVENT_INJECT                   0
 #endif
 
+/**
+ * @brief Enable the render fps query, disabled by default.
+ *        Controlled by GN arg window_manager_lite_enable_fps_query.
+ */
+#ifndef ENABLE_FPS_QUERY
+#define ENABLE_FPS_QUERY                      0
+#endif
+
 struct CallBackPara {
     int funcId;
     void* data;

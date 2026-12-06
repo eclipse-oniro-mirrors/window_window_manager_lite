@@ -16,14 +16,22 @@
 #include <ohos_errno.h>
 #include <ohos_init.h>
 
+#if ENABLE_EVENT_INJECT || ENABLE_FPS_QUERY
+#include <stdint.h>
+
+#include "serializer.h"
+#include "wms_command_ipc.h"
+#endif
+
 #if ENABLE_EVENT_INJECT
 #include <stddef.h>
-#include <stdint.h>
 
 #include "command_runner.h"
 #include "securec.h"
-#include "serializer.h"
-#include "wms_command_ipc.h"
+#endif
+
+#if ENABLE_FPS_QUERY
+#include "lite_wm.h"
 #endif
 
 #include "feature.h"
@@ -100,11 +108,27 @@ static int32 InvokeExecCommand(IpcIo* req, IpcIo* reply)
 }
 #endif
 
+#if ENABLE_FPS_QUERY
+static int32 InvokeQueryFps(IpcIo* reply)
+{
+    if (reply != nullptr) {
+        (void)WriteInt32(reply, EC_SUCCESS);
+        (void)WriteUint32(reply, LiteWM::GetInstance()->GetRenderFps());
+    }
+    return EC_SUCCESS;
+}
+#endif
+
 static int32 Invoke(IServerProxy* iProxy, int funcId, void* origin, IpcIo* req, IpcIo* reply)
 {
 #if ENABLE_EVENT_INJECT
     if (funcId == LITEIMS_EXEC_COMMAND) {
         return InvokeExecCommand(req, reply);
+    }
+#endif
+#if ENABLE_FPS_QUERY
+    if (funcId == LITEIMS_QUERY_FPS) {
+        return InvokeQueryFps(reply);
     }
 #endif
     InputEventClientProxy::GetInstance()->ClientRequestHandle(funcId, origin, req, reply);
