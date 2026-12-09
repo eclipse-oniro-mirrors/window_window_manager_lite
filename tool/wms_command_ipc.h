@@ -16,8 +16,8 @@
 #ifndef GRAPHIC_LITE_WMS_COMMAND_IPC_H
 #define GRAPHIC_LITE_WMS_COMMAND_IPC_H
 
-#include <stddef.h>
-#include <stdint.h>
+#include <cstddef>
+#include <cstdint>
 
 /*
  * Both switches come from BUILD.gn: 1 only in targets that compile the

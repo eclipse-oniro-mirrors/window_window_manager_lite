@@ -35,8 +35,8 @@
  *   3  IPC failure (IMS service missing, QueryInterface or Invoke failed)
  */
 
-#include <stdint.h>
-#include <stdio.h>
+#include <cstdint>
+#include <cstdio>
 #include <unistd.h>
 
 #include "iproxy_client.h"
