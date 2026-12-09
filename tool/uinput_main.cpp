@@ -36,10 +36,10 @@
  *   3  IPC failure (IMS service missing, QueryInterface or Invoke failed)
  */
 
-#include <stddef.h>
-#include <stdint.h>
-#include <stdio.h>
-#include <string.h>
+#include <cstddef>
+#include <cstdint>
+#include <cstdio>
+#include <cstring>
 #include <unistd.h>
 
 #include "iproxy_client.h"
@@ -55,6 +55,7 @@ constexpr int32_t EXIT_OK = 0;
 constexpr int32_t EXIT_USAGE = 1;
 constexpr int32_t EXIT_UNSUPPORTED = 2;
 constexpr int32_t EXIT_IPC = 3;
+constexpr int32_t MIN_ARGC = 2;
 // The service may start later than this short-lived client: poll for about 1 s.
 constexpr int32_t PROXY_WAIT_RETRY = 20;
 constexpr uint32_t PROXY_WAIT_INTERVAL_US = 50 * 1000;
@@ -135,7 +136,7 @@ int32_t BuildCommandLine(int32_t argc, char* argv[], char* out, size_t outSize)
 
 int main(int argc, char* argv[])
 {
-    if (argc < 2) {
+    if (argc < MIN_ARGC) {
         OHOS::PrintUinputUsage();
         return EXIT_USAGE;
     }

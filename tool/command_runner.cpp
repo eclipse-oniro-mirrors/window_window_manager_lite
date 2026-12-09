@@ -15,9 +15,9 @@
 
 #include "command_runner.h"
 
-#include <stdarg.h>
-#include <stdio.h>
-#include <string.h>
+#include <cstdarg>
+#include <cstdio>
+#include <cstring>
 
 #include "gfx_utils/graphic_log.h"
 #include "securec.h"
@@ -35,9 +35,10 @@ void PrintRunnerFail(const char* fmt, ...)
     char reason[160] = { 0 };
     va_list args;
     va_start(args, fmt);
-    (void)vsnprintf_s(reason, sizeof(reason), sizeof(reason) - 1, fmt, args);
+    int ret = vsnprintf_s(reason, sizeof(reason), sizeof(reason) - 1, fmt, args);
     va_end(args);
-    printf("fail: %s\n", reason);
+    const char* msg = (ret < 0) ? "(reason unavailable)" : reason;
+    printf("fail: %s\n", msg);
     fflush(stdout);
 }
 } // namespace

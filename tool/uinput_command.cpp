@@ -15,11 +15,11 @@
 
 #include "uinput_command.h"
 
-#include <errno.h>
-#include <stdarg.h>
-#include <stdio.h>
-#include <stdlib.h>
-#include <string.h>
+#include <cerrno>
+#include <cstdarg>
+#include <cstdio>
+#include <cstdlib>
+#include <cstring>
 #include <unistd.h>
 
 #include "gfx_utils/graphic_log.h"
@@ -42,6 +42,14 @@ constexpr uint16_t KEY_VOLUME_UP = 16;
 constexpr uint16_t KEY_VOLUME_DOWN = 17;
 constexpr uint16_t KEY_POWER = 18;
 
+constexpr int32_t MIN_ARGC = 2;
+constexpr int32_t COORDS_PER_POINT = 2;
+constexpr int32_t ARGS_POINT = 1 + COORDS_PER_POINT;
+constexpr int32_t SWIPE_COORD_COUNT = 4;
+constexpr int32_t ARGS_SWIPE = 1 + SWIPE_COORD_COUNT;
+constexpr int32_t ARGS_KEY_ID = 1;
+constexpr int32_t ARGS_KEY_POINT = 1 + ARGS_KEY_ID;
+
 enum InputMode {
     MODE_NONE,
     MODE_TOUCH,
@@ -53,9 +61,10 @@ void PrintFail(const char* fmt, ...)
     char reason[160] = { 0 };
     va_list args;
     va_start(args, fmt);
-    (void)vsnprintf_s(reason, sizeof(reason), sizeof(reason) - 1, fmt, args);
+    int ret = vsnprintf_s(reason, sizeof(reason), sizeof(reason) - 1, fmt, args);
     va_end(args);
-    printf("fail: %s (see: uinput -h)\n", reason);
+    const char* msg = (ret < 0) ? "(reason unavailable)" : reason;
+    printf("fail: %s (see: uinput -h)\n", msg);
     fflush(stdout);
 }
 
@@ -222,29 +231,157 @@ bool CheckCommandRange(const ParsedCommand& cmd)
 //   uinput -T -d x y -u x y      the -u must directly follow its -d and carry the same point
 //   uinput -K -d keyId -u keyId  keyId must be 16 / 17 / 18
 // Anything else fails here, so an invalid command never touches the screen.
+
+InputMode ParseMode(const char* first)
+{
+    if (strcmp(first, "-T") == 0) {
+        return MODE_TOUCH;
+    }
+    if (strcmp(first, "-K") == 0) {
+        return MODE_KEY;
+    }
+    if ((strcmp(first, "-d") == 0) || (strcmp(first, "-u") == 0) ||
+        (strcmp(first, "-c") == 0) || (strcmp(first, "-m") == 0)) {
+        PrintFail("%s needs -T or -K first", first);
+    } else {
+        PrintFail("unknown option '%s'", first);
+    }
+    return MODE_NONE;
+}
+
+bool ParseClick(int32_t argc, const char* argv[], int32_t& i, ParsedCommand& cmd)
+{
+    if ((i + COORDS_PER_POINT >= argc) ||
+        !ParseCoord(argv[i + 1], argv[i + COORDS_PER_POINT], cmd.x1, cmd.y1)) {
+        PrintFail("-c needs 2 coords");
+        return false;
+    }
+    cmd.action = ACTION_CLICK;
+    i += ARGS_POINT;
+    return true;
+}
+
+bool ParseSwipe(int32_t argc, const char* argv[], int32_t& i, ParsedCommand& cmd)
+{
+    const int32_t secondIdx = i + 1 + COORDS_PER_POINT;
+    if ((secondIdx + 1 >= argc) ||
+        !ParseCoord(argv[i + 1], argv[i + COORDS_PER_POINT], cmd.x1, cmd.y1) ||
+        !ParseCoord(argv[secondIdx], argv[secondIdx + 1], cmd.x2, cmd.y2)) {
+        PrintFail("-m needs 4 coords");
+        return false;
+    }
+    cmd.action = ACTION_SWIPE;
+    i += ARGS_SWIPE;
+    return true;
+}
+
+bool ParseTouchPair(int32_t argc, const char* argv[], int32_t& i, ParsedCommand& cmd)
+{
+    int32_t x = 0;
+    int32_t y = 0;
+    if ((i + COORDS_PER_POINT >= argc) ||
+        !ParseCoord(argv[i + 1], argv[i + COORDS_PER_POINT], x, y)) {
+        PrintFail("-d needs 2 coords");
+        return false;
+    }
+    int32_t up = i + ARGS_POINT;
+    if ((up >= argc) || (strcmp(argv[up], "-u") != 0)) {
+        PrintFail("-d (%d,%d) without matching -u", x, y);
+        return false;
+    }
+    int32_t upX = 0;
+    int32_t upY = 0;
+    if ((up + COORDS_PER_POINT >= argc) ||
+        !ParseCoord(argv[up + 1], argv[up + COORDS_PER_POINT], upX, upY)) {
+        PrintFail("-d (%d,%d) without matching -u", x, y);
+        return false;
+    }
+    if ((upX != x) || (upY != y)) {
+        PrintFail("-u (%d,%d) does not match -d (%d,%d)", upX, upY, x, y);
+        return false;
+    }
+    cmd.x1 = x;
+    cmd.y1 = y;
+    cmd.action = ACTION_TOUCH_PAIR;
+    i = up + ARGS_POINT;
+    return true;
+}
+
+bool ParseKeyPair(int32_t argc, const char* argv[], int32_t& i, ParsedCommand& cmd)
+{
+    int32_t keyId = 0;
+    KeyIdParseResult keyResult = ParseKeyIdArg(argc, argv, i + 1, keyId);
+    if (keyResult == KEY_ID_UNSUPPORTED) {
+        PrintKeyIdHint(keyId);
+        return false;
+    }
+    if (keyResult != KEY_ID_OK) {
+        PrintFail("-K -d needs 1 keyId");
+        return false;
+    }
+    int32_t up = i + ARGS_KEY_POINT;
+    if ((up >= argc) || (strcmp(argv[up], "-u") != 0)) {
+        PrintFail("-K -d %d without matching -u %d", keyId, keyId);
+        return false;
+    }
+    int32_t upKeyId = 0;
+    KeyIdParseResult upResult = ParseKeyIdArg(argc, argv, up + 1, upKeyId);
+    if (upResult == KEY_ID_UNSUPPORTED) {
+        PrintKeyIdHint(upKeyId);
+        return false;
+    }
+    if (upResult != KEY_ID_OK) {
+        PrintFail("-K -d %d without matching -u %d", keyId, keyId);
+        return false;
+    }
+    if (upKeyId != keyId) {
+        PrintFail("-K -u %d does not match -d %d", upKeyId, keyId);
+        return false;
+    }
+    cmd.keyId = keyId;
+    cmd.action = ACTION_KEY_PAIR;
+    i = up + ARGS_KEY_POINT;
+    return true;
+}
+
+bool ParseLoneUp(int32_t argc, const char* argv[], int32_t i, InputMode mode)
+{
+    if (mode == MODE_TOUCH) {
+        int32_t upX = 0;
+        int32_t upY = 0;
+        if ((i + COORDS_PER_POINT >= argc) ||
+            !ParseCoord(argv[i + 1], argv[i + COORDS_PER_POINT], upX, upY)) {
+            PrintFail("-u needs 2 coords");
+            return false;
+        }
+        PrintFail("-u (%d,%d) without -d", upX, upY);
+        return false;
+    }
+    int32_t keyId = 0;
+    KeyIdParseResult keyResult = ParseKeyIdArg(argc, argv, i + 1, keyId);
+    if (keyResult == KEY_ID_UNSUPPORTED) {
+        PrintKeyIdHint(keyId);
+        return false;
+    }
+    if (keyResult != KEY_ID_OK) {
+        PrintFail("-K -u needs 1 keyId");
+        return false;
+    }
+    PrintFail("-K -u %d without -d", keyId);
+    return false;
+}
+
 bool ParseCommandLine(int32_t argc, const char* argv[], ParsedCommand& cmd)
 {
-    if ((argc < 2) || (argv[1] == nullptr)) {
+    if ((argc < MIN_ARGC) || (argv[1] == nullptr)) {
         PrintFail("nothing to inject");
         return false;
     }
-    InputMode mode = MODE_NONE;
-    if (strcmp(argv[1], "-T") == 0) {
-        mode = MODE_TOUCH;
-    } else if (strcmp(argv[1], "-K") == 0) {
-        mode = MODE_KEY;
-    }
+    InputMode mode = ParseMode(argv[1]);
     if (mode == MODE_NONE) {
-        const char* first = argv[1];
-        if ((strcmp(first, "-d") == 0) || (strcmp(first, "-u") == 0) ||
-            (strcmp(first, "-c") == 0) || (strcmp(first, "-m") == 0)) {
-            PrintFail("%s needs -T or -K first", first);
-        } else {
-            PrintFail("unknown option '%s'", first);
-        }
         return false;
     }
-    int32_t i = 2;
+    int32_t i = MIN_ARGC;
     if (i >= argc) {
         PrintFail("nothing to inject");
         return false;
@@ -257,104 +394,21 @@ bool ParseCommandLine(int32_t argc, const char* argv[], ParsedCommand& cmd)
         return false;
     }
     if (strcmp(arg, "-c") == 0) {
-        if ((i + 2 >= argc) || !ParseCoord(argv[i + 1], argv[i + 2], cmd.x1, cmd.y1)) {
-            PrintFail("-c needs 2 coords");
+        if (!ParseClick(argc, argv, i, cmd)) {
             return false;
         }
-        cmd.action = ACTION_CLICK;
-        i += 3;
     } else if (strcmp(arg, "-m") == 0) {
-        if ((i + 4 >= argc) || !ParseCoord(argv[i + 1], argv[i + 2], cmd.x1, cmd.y1) ||
-            !ParseCoord(argv[i + 3], argv[i + 4], cmd.x2, cmd.y2)) {
-            PrintFail("-m needs 4 coords");
+        if (!ParseSwipe(argc, argv, i, cmd)) {
             return false;
         }
-        cmd.action = ACTION_SWIPE;
-        i += 5;
     } else if (strcmp(arg, "-d") == 0) {
-        if (mode == MODE_TOUCH) {
-            int32_t x = 0;
-            int32_t y = 0;
-            if ((i + 2 >= argc) || !ParseCoord(argv[i + 1], argv[i + 2], x, y)) {
-                PrintFail("-d needs 2 coords");
-                return false;
-            }
-            int32_t up = i + 3;
-            if ((up >= argc) || (strcmp(argv[up], "-u") != 0)) {
-                PrintFail("-d (%d,%d) without matching -u", x, y);
-                return false;
-            }
-            int32_t upX = 0;
-            int32_t upY = 0;
-            if ((up + 2 >= argc) || !ParseCoord(argv[up + 1], argv[up + 2], upX, upY)) {
-                PrintFail("-d (%d,%d) without matching -u", x, y);
-                return false;
-            }
-            if ((upX != x) || (upY != y)) {
-                PrintFail("-u (%d,%d) does not match -d (%d,%d)", upX, upY, x, y);
-                return false;
-            }
-            cmd.x1 = x;
-            cmd.y1 = y;
-            cmd.action = ACTION_TOUCH_PAIR;
-            i = up + 3;
-        } else {
-            int32_t keyId = 0;
-            KeyIdParseResult keyResult = ParseKeyIdArg(argc, argv, i + 1, keyId);
-            if (keyResult == KEY_ID_UNSUPPORTED) {
-                PrintKeyIdHint(keyId);
-                return false;
-            }
-            if (keyResult != KEY_ID_OK) {
-                PrintFail("-K -d needs 1 keyId");
-                return false;
-            }
-            int32_t up = i + 2;
-            if ((up >= argc) || (strcmp(argv[up], "-u") != 0)) {
-                PrintFail("-K -d %d without matching -u %d", keyId, keyId);
-                return false;
-            }
-            int32_t upKeyId = 0;
-            KeyIdParseResult upResult = ParseKeyIdArg(argc, argv, up + 1, upKeyId);
-            if (upResult == KEY_ID_UNSUPPORTED) {
-                PrintKeyIdHint(upKeyId);
-                return false;
-            }
-            if (upResult != KEY_ID_OK) {
-                PrintFail("-K -d %d without matching -u %d", keyId, keyId);
-                return false;
-            }
-            if (upKeyId != keyId) {
-                PrintFail("-K -u %d does not match -d %d", upKeyId, keyId);
-                return false;
-            }
-            cmd.keyId = keyId;
-            cmd.action = ACTION_KEY_PAIR;
-            i = up + 2;
+        bool ok = (mode == MODE_TOUCH) ? ParseTouchPair(argc, argv, i, cmd)
+                                      : ParseKeyPair(argc, argv, i, cmd);
+        if (!ok) {
+            return false;
         }
     } else if (strcmp(arg, "-u") == 0) {
-        if (mode == MODE_TOUCH) {
-            int32_t upX = 0;
-            int32_t upY = 0;
-            if ((i + 2 >= argc) || !ParseCoord(argv[i + 1], argv[i + 2], upX, upY)) {
-                PrintFail("-u needs 2 coords");
-                return false;
-            }
-            PrintFail("-u (%d,%d) without -d", upX, upY);
-        } else {
-            int32_t keyId = 0;
-            KeyIdParseResult keyResult = ParseKeyIdArg(argc, argv, i + 1, keyId);
-            if (keyResult == KEY_ID_UNSUPPORTED) {
-                PrintKeyIdHint(keyId);
-                return false;
-            }
-            if (keyResult != KEY_ID_OK) {
-                PrintFail("-K -u needs 1 keyId");
-                return false;
-            }
-            PrintFail("-K -u %d without -d", keyId);
-        }
-        return false;
+        return ParseLoneUp(argc, argv, i, mode);
     } else {
         PrintFail("unknown option '%s'", arg);
         return false;
@@ -450,7 +504,7 @@ bool InjectSwipe(int16_t x1, int16_t y1, int16_t x2, int16_t y2)
 
 int32_t RunUinputCommand(int32_t argc, const char* argv[])
 {
-    if ((argc >= 2) && (argv[1] != nullptr) && (strcmp(argv[1], "-h") == 0)) {
+    if ((argc >= MIN_ARGC) && (argv[1] != nullptr) && (strcmp(argv[1], "-h") == 0)) {
         PrintUinputUsage();
         return 0;
     }

@@ -16,8 +16,8 @@
 #ifndef GRAPHIC_LITE_UINPUT_USAGE_H
 #define GRAPHIC_LITE_UINPUT_USAGE_H
 
-#include <stdint.h>
-#include <stdio.h>
+#include <cstdint>
+#include <cstdio>
 
 // ENABLE_EVENT_INJECT comes from BUILD.gn: 1 only in targets that compile the
 // event injection feature, undefined/0 everywhere else.
@@ -35,20 +35,26 @@ constexpr int32_t UINPUT_KEY_POWER = 18;
  * client, which prints the help locally without contacting the server.
  * Kept short on purpose: it has to be readable on a serial console.
  */
+constexpr char UINPUT_USAGE_HEAD[] =
+    "usage: uinput -T -c x y | -T -m x1 y1 x2 y2 | -T -d x y -u x y\n"
+    "       uinput -K -d keyId -u keyId\n"
+    "       uinput -h\n"
+    "  -T -c x y            click at (x, y)\n"
+    "  -T -m x1 y1 x2 y2    swipe from (x1, y1) to (x2, y2)\n"
+    "  -T -d x y -u x y     touch down then up at the same point\n";
+
+constexpr char UINPUT_USAGE_TAIL[] =
+    "  -h                   show this help\n"
+    "note: one action per line; -u must follow -d with the same x y or keyId\n"
+    "note: x y are display coordinates, out-of-range points are rejected first\n"
+    "example: uinput -T -m 200 240 900 240\n";
+
 inline void PrintUinputUsage()
 {
-    printf("usage: uinput -T -c x y | -T -m x1 y1 x2 y2 | -T -d x y -u x y\n");
-    printf("       uinput -K -d keyId -u keyId\n");
-    printf("       uinput -h\n");
-    printf("  -T -c x y            click at (x, y)\n");
-    printf("  -T -m x1 y1 x2 y2    swipe from (x1, y1) to (x2, y2)\n");
-    printf("  -T -d x y -u x y     touch down then up at the same point\n");
+    printf("%s", UINPUT_USAGE_HEAD);
     printf("  -K -d keyId -u keyId key down then up, keyId %d/%d/%d\n",
         UINPUT_KEY_VOLUME_UP, UINPUT_KEY_VOLUME_DOWN, UINPUT_KEY_POWER);
-    printf("  -h                   show this help\n");
-    printf("note: one action per line; -u must follow -d with the same x y or keyId\n");
-    printf("note: x y are display coordinates, out-of-range points are rejected first\n");
-    printf("example: uinput -T -m 200 240 900 240\n");
+    printf("%s", UINPUT_USAGE_TAIL);
     fflush(stdout);
 }
 } // namespace OHOS
