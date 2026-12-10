@@ -46,6 +46,24 @@ namespace OHOS {
  * @return 0 on success or when printing help, -1 on failure (a one-line "fail: ..." is printed)
  */
 int32_t RunUinputCommand(int32_t argc, const char* argv[]);
+
+/* ---- result capture for the IPC caller (see wms_command_ipc.h) ---- */
+
+/**
+ * @brief Clear the captured output. Called once before every command line
+ *        by the IMS service, so one line cannot leak into the next one.
+ */
+void ResetCommandOutput();
+
+/**
+ * @brief Mirror one piece of the line the command surface just printed.
+ *        Overflow is truncated at WMS_COMMAND_OUTPUT_MAX_LEN; normal
+ *        ok:/fail: lines are far below that limit.
+ */
+void AppendCommandOutput(const char* text);
+
+/** @brief The captured line, never nullptr, always '\0' terminated. */
+const char* GetCommandOutput();
 } // namespace OHOS
 #endif // ENABLE_EVENT_INJECT
 #endif // GRAPHIC_LITE_UINPUT_COMMAND_H

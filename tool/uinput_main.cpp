@@ -73,6 +73,15 @@ int OnReply(void* owner, int code, IpcIo* reply)
     if (!ReadInt32(reply, &result)) {
         return -1;
     }
+    // The server mirrors its console line ("ok: ..."/"fail: ...") into the
+    // reply; print it here so the caller sees it over `hdc shell` too, with
+    // no serial cable attached.
+    size_t len = 0;
+    uint8_t* text = ReadString(reply, &len);
+    if ((text != nullptr) && (len > 0)) {
+        (void)fwrite(text, 1, len, stdout);
+        fflush(stdout);
+    }
     g_serverResult = result;
     g_replied = true;
     return 0;
@@ -170,8 +179,9 @@ int main(int argc, char* argv[])
         printf("uinput: IMS invoke failed (%d)\n", ret);
         return EXIT_IPC;
     }
-    // The server already printed "ok:" or "fail:" with the reason, so a
-    // successful call stays quiet here and only the exit code is returned.
+    // The server prints "ok:"/"fail:" on the board console and also returns
+    // the same line in the IPC reply; OnReply() already echoed it here, so the
+    // caller sees the result without opening the serial port.
     if (g_serverResult == OHOS::WMS_COMMAND_RESULT_OK) {
         return EXIT_OK;
     }
