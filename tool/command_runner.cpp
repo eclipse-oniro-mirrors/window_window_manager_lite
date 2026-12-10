@@ -39,6 +39,9 @@ void PrintRunnerFail(const char* fmt, ...)
     va_end(args);
     const char* msg = (ret < 0) ? "(reason unavailable)" : reason;
     printf("fail: %s\n", msg);
+    AppendCommandOutput("fail: ");
+    AppendCommandOutput(msg);
+    AppendCommandOutput("\n");
     fflush(stdout);
 }
 } // namespace

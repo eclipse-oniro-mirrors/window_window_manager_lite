@@ -27,6 +27,7 @@
 #include <stddef.h>
 
 #include "command_runner.h"
+#include "uinput_command.h"
 #include "securec.h"
 #endif
 
@@ -89,6 +90,9 @@ static TaskConfig GetTaskConfig(Service* service)
 static int32 InvokeExecCommand(IpcIo* req, IpcIo* reply)
 {
     int32_t result = WMS_COMMAND_RESULT_FAIL;
+    // Reset even when the request is malformed, so the reply always carries
+    // exactly one command's text (possibly empty).
+    ResetCommandOutput();
     if (req != nullptr) {
         size_t len = 0;
         uint8_t* data = ReadString(req, &len);
@@ -103,6 +107,9 @@ static int32 InvokeExecCommand(IpcIo* req, IpcIo* reply)
     }
     if (reply != nullptr) {
         (void)WriteInt32(reply, result);
+        // Same text the server just printed on the board console. The client
+        // echoes it, so `hdc shell "uinput ..."` shows ok:/fail: as well.
+        (void)WriteString(reply, GetCommandOutput());
     }
     return EC_SUCCESS;
 }

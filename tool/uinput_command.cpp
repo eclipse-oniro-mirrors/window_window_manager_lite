@@ -29,6 +29,7 @@
 #include "lite_wm_type.h"
 #include "securec.h"
 #include "uinput_usage.h"
+#include "wms_command_ipc.h"
 
 namespace OHOS {
 namespace {
@@ -56,6 +57,11 @@ enum InputMode {
     MODE_KEY
 };
 
+// Mirrors the last "ok:"/"fail:" line printed by this command surface.
+// The IMS service handles one command at a time, so a single buffer is
+// enough; ResetCommandOutput() is called before every command line.
+char g_commandOutput[WMS_COMMAND_OUTPUT_MAX_LEN + 1] = { 0 };
+
 void PrintFail(const char* fmt, ...)
 {
     char reason[160] = { 0 };
@@ -65,6 +71,9 @@ void PrintFail(const char* fmt, ...)
     va_end(args);
     const char* msg = (ret < 0) ? "(reason unavailable)" : reason;
     printf("fail: %s (see: uinput -h)\n", msg);
+    AppendCommandOutput("fail: ");
+    AppendCommandOutput(msg);
+    AppendCommandOutput(" (see: uinput -h)\n");
     fflush(stdout);
 }
 
@@ -79,12 +88,18 @@ void PrintFail(const char* fmt, ...)
 void PrintOk(const char* action, int32_t argc, const char* argv[])
 {
     printf("ok: [%s]", action);
+    AppendCommandOutput("ok: [");
+    AppendCommandOutput(action);
+    AppendCommandOutput("]");
     for (int32_t i = 0; i < argc; i++) {
         if (argv[i] != nullptr) {
             printf(" %s", argv[i]);
+            AppendCommandOutput(" ");
+            AppendCommandOutput(argv[i]);
         }
     }
     printf("\n");
+    AppendCommandOutput("\n");
     fflush(stdout);
 }
 
@@ -501,6 +516,28 @@ bool InjectSwipe(int16_t x1, int16_t y1, int16_t x2, int16_t y2)
     return InjectTouch(x2, y2, INPUT_STATE_UP);
 }
 } // namespace
+
+void ResetCommandOutput()
+{
+    g_commandOutput[0] = '\0';
+}
+
+void AppendCommandOutput(const char* text)
+{
+    if (text == nullptr) {
+        return;
+    }
+    size_t used = strlen(g_commandOutput);
+    while ((*text != '\0') && (used < WMS_COMMAND_OUTPUT_MAX_LEN)) {
+        g_commandOutput[used++] = *text++;
+    }
+    g_commandOutput[used] = '\0';
+}
+
+const char* GetCommandOutput()
+{
+    return g_commandOutput;
+}
 
 int32_t RunUinputCommand(int32_t argc, const char* argv[])
 {

@@ -61,6 +61,18 @@ constexpr int32_t WMS_COMMAND_RESULT_UNSUPPORTED = 2;
 
 /* Command line upper bound, one line of text per IPC call. */
 constexpr size_t WMS_COMMAND_LINE_MAX_LEN = 256;
+
+/*
+ * Reply payload of LITEIMS_EXEC_COMMAND:
+ *   int32_t result   WMS_COMMAND_RESULT_OK / FAIL / UNSUPPORTED
+ *   string  output   one line of text produced by the server, terminated
+ *                    with '\n' (empty when the request itself was malformed)
+ *
+ * The output is the same line the server prints on its own stdout (board
+ * console), so /bin/uinput can echo it on the caller's terminal (hdc shell)
+ * while the serial console keeps working unchanged.
+ */
+constexpr size_t WMS_COMMAND_OUTPUT_MAX_LEN = 384;
 #endif // ENABLE_EVENT_INJECT
 
 #if ENABLE_FPS_QUERY
