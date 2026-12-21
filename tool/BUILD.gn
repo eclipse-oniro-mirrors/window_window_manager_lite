@@ -32,8 +32,8 @@ executable("uinput") {
   ]
 
   deps = [
-    "//foundation/systemabilitymgr/samgr_lite/samgr:samgr",
     "//foundation/communication/ipc/interfaces/innerkits/c/ipc:ipc_single",
+    "//foundation/systemabilitymgr/samgr_lite/samgr",
     "//third_party/bounds_checking_function:libsec_shared",
   ]
 
@@ -63,8 +63,8 @@ executable("fps_query") {
   ]
 
   deps = [
-    "//foundation/systemabilitymgr/samgr_lite/samgr:samgr",
     "//foundation/communication/ipc/interfaces/innerkits/c/ipc:ipc_single",
+    "//foundation/systemabilitymgr/samgr_lite/samgr",
     "//third_party/bounds_checking_function:libsec_shared",
   ]
 

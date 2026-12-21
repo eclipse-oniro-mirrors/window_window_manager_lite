@@ -59,7 +59,7 @@ shared_library("wms_client") {
     "frameworks/wms/lite_wms_client.cpp",
   ]
   deps = commonDeps
-  public_deps = [ "//foundation/graphic/surface_lite:surface_lite" ]
+  public_deps = [ "//foundation/graphic/surface_lite" ]
   public_configs = [ ":wms_public_config" ]
   ldflags = [ "-lstdc++" ]
   cflags = [ "-Wall" ]
@@ -88,13 +88,14 @@ executable("wms_server") {
     "services/wms/samgr_wms.cpp",
     "services/wms/wms.cpp",
   ]
+
   # Event injection sources are only compiled when the GN arg is on. With the
   # arg off, none of this feature (sources, include path, macro) is part of the
   # build, so the produced wms_server is identical to the one without the patch.
   if (window_manager_lite_enable_event_inject) {
     sources += [
-      "tool/uinput_command.cpp",
       "tool/command_runner.cpp",
+      "tool/uinput_command.cpp",
     ]
   }
   include_dirs = [
@@ -124,7 +125,7 @@ executable("wms_server") {
     "-ldisplay_layer",
   ]
   deps = [
-    "//base/security/permission_lite/services/pms_client:pms_client",
+    "//base/security/permission_lite/services/pms_client",
     "//drivers/peripheral/input/hal:hdi_input",
     "//foundation/graphic/graphic_utils_lite:lite_graphic_hals",
   ]
@@ -137,6 +138,7 @@ executable("wms_server") {
   }
   if (window_manager_lite_enable_fps_query) {
     defines += [ "ENABLE_FPS_QUERY=1" ]
+
     # The unified HiLog macro is used because ENABLE_GRAPHIC_LOG is off in this product.
     deps += [ "//base/hiviewdfx/hilog_lite/frameworks/featured:hilog_shared" ]
   }
