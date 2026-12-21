@@ -21,9 +21,14 @@
 #include "securec.h"
 
 #if ENABLE_FPS_QUERY
-// GRAPHIC_LOGI is compiled out here (ENABLE_GRAPHIC_LOG is 0), so call HiLog
-// directly; same domain as graphic logs so both can be filtered together.
+// GRAPHIC_LOGI is compiled out here (ENABLE_GRAPHIC_LOG is 0), so print through
+// the unified HiLog macro; same domain as graphic logs so both can be filtered
+// together.
 #include "log.h"
+#undef LOG_DOMAIN
+#undef LOG_TAG
+#define LOG_DOMAIN 0xD001400
+#define LOG_TAG "WMSFps"
 #endif
 
 namespace OHOS {
@@ -101,15 +106,6 @@ const uint8_t CURSOR_MAP[] = {
 
 const uint8_t MAX_WINDOW_NUMBLE = 32;
 const uint32_t WINDOW_ID_FULL_STORAGE = 0xFFFFFFFF;
-#if ENABLE_FPS_QUERY
-constexpr int64_t MS_PER_SECOND = 1000;
-constexpr int64_t US_PER_MILLISECOND = 1000;
-// Frames flushed in a one-second window; the count is the render fps.
-constexpr int64_t FPS_STAT_PERIOD_MS = 1000;
-constexpr unsigned int FPS_LOG_DOMAIN = 0xD001400;
-constexpr const char* FPS_LOG_TAG = "WMSFps";
-constexpr uint32_t FPS_STEADY_LOG_PERIOD = 5;  // heartbeat every 5 windows = 5s
-#endif
 }
 
 LiteWM::LiteWM()
@@ -529,6 +525,12 @@ void LiteWM::ProcessUpdates()
 }
 
 #if ENABLE_FPS_QUERY
+namespace {
+// Frames flushed in a one-second window; the count is the render fps.
+constexpr int64_t FPS_STAT_PERIOD_MS = MS_PER_SECOND;
+constexpr uint32_t FPS_STEADY_LOG_PERIOD = 5;  // heartbeat every 5 windows = 5s
+}
+
 void LiteWM::SettleFps()
 {
     struct timeval now;
@@ -554,12 +556,10 @@ void LiteWM::SettleFps()
         if (currentFps != fpsLastLogged_) {
             fpsLastLogged_ = currentFps;
             fpsSteadyTicks_ = 0;
-            (void)HiLogPrint(LOG_CORE, LOG_INFO, FPS_LOG_DOMAIN, FPS_LOG_TAG,
-                             "renderFps=%{public}u", currentFps);
+            HILOG_INFO(LOG_CORE, "renderFps=%{public}u", currentFps);
         } else if (++fpsSteadyTicks_ >= FPS_STEADY_LOG_PERIOD) {
             fpsSteadyTicks_ = 0;
-            (void)HiLogPrint(LOG_CORE, LOG_INFO, FPS_LOG_DOMAIN, FPS_LOG_TAG,
-                             "renderFps=%{public}u(steady)", currentFps);
+            HILOG_INFO(LOG_CORE, "renderFps=%{public}u(steady)", currentFps);
         }
     }
 }

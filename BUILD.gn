@@ -137,7 +137,7 @@ executable("wms_server") {
   }
   if (window_manager_lite_enable_fps_query) {
     defines += [ "ENABLE_FPS_QUERY=1" ]
-    # HiLog is called directly because ENABLE_GRAPHIC_LOG is off in this product.
+    # The unified HiLog macro is used because ENABLE_GRAPHIC_LOG is off in this product.
     deps += [ "//base/hiviewdfx/hilog_lite/frameworks/featured:hilog_shared" ]
   }
   if (drivers_peripheral_input_feature_hotplug_safe_remove) {
