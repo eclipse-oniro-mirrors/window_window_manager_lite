@@ -16,6 +16,8 @@
 #ifndef GRAPHIC_LITE_LITE_WM_TYPE_H
 #define GRAPHIC_LITE_LITE_WM_TYPE_H
 
+#include <stdint.h>
+
 #include "gfx_utils/geometry2d.h"
 #include "gfx_utils/pixel_format_utils.h"
 
@@ -85,6 +87,11 @@ typedef enum {
 #ifndef ENABLE_FPS_QUERY
 #define ENABLE_FPS_QUERY                      0
 #endif
+
+// Time unit conversions shared by the lite window manager and input service.
+constexpr int64_t MS_PER_SECOND = 1000;
+constexpr int64_t US_PER_MILLISECOND = 1000;
+constexpr int64_t NS_PER_MILLISECOND = 1000 * 1000;
 
 struct CallBackPara {
     int funcId;

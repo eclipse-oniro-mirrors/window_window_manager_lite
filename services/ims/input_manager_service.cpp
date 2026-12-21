@@ -17,16 +17,14 @@
 
 #if ENABLE_EVENT_INJECT
 #include <time.h>
+
+#include "lite_wm_type.h"
 #endif
 
 #include "gfx_utils/graphic_log.h"
 
 namespace OHOS {
 namespace {
-#if ENABLE_EVENT_INJECT
-constexpr int64_t MS_PER_SECOND = 1000;
-constexpr int64_t NS_PER_MILLISECOND = 1000000;
-#endif
 void DeviceStatusCallback(InputDevType type, uint32_t status)
 {
     InputManagerService::GetInstance()->GetDistributer()->DistributeDeviceStatus(type, status);

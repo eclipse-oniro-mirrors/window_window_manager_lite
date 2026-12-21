@@ -95,17 +95,6 @@ public:
 
     void OnClientDeathNotify(pid_t pid);
 
-#if ENABLE_FPS_QUERY
-    /**
-     * @brief Get render fps counted in the last statistical period.
-     * @return Render fps of the last statistical period, 0 when screen is idle
-     */
-    uint32_t GetRenderFps()
-    {
-        return fpsRenderValue_;
-    }
-#endif
-
     Point GetMousePosition()
     {
         GraphicLocker lock(mouseLock_);
@@ -145,9 +134,6 @@ private:
     LiteWM();
     virtual ~LiteWM();
     void InitMutex(pthread_mutex_t& mutex, int type);
-#if ENABLE_FPS_QUERY
-    void SettleFps();
-#endif
 
     List<LiteWindow*> winList_;
     UpdateRegions updates_;
@@ -169,6 +155,18 @@ private:
     uint32_t winIdStorage;
 
 #if ENABLE_FPS_QUERY
+public:
+    /**
+     * @brief Get render fps counted in the last statistical period.
+     * @return Render fps of the last statistical period, 0 when screen is idle
+     */
+    uint32_t GetRenderFps()
+    {
+        return fpsRenderValue_;
+    }
+
+private:
+    void SettleFps();
     // Fps statistics. fpsFrameCount_ / fpsLastTime_ are only touched by the
     // main task; fpsRenderValue_ is atomic because the query runs on the IMS
     // task thread.
