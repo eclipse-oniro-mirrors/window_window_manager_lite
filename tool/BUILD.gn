@@ -1,0 +1,75 @@
+# Copyright (c) 2026 Huawei Device Co., Ltd.
+# Licensed under the Apache License, Version 2.0 (the "License");
+# you may not use this file except in compliance with the License.
+# You may obtain a copy of the License at
+#
+#     http://www.apache.org/licenses/LICENSE-2.0
+#
+# Unless required by applicable law or agreed to in writing, software
+# distributed under the License is distributed on an "AS IS" BASIS,
+# WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+# See the License for the specific language governing permissions and
+# limitations under the License.
+
+# Command line front end of the wms server command channel. The binary is a
+# plain IPC client: it forwards one command line to the IMS feature registered
+# by services/ims/samgr_ims.cpp, so it stays small and links no graphics code.
+#
+# It is added to the features of window_manager_lite in the top level BUILD.gn
+# (behind window_manager_lite_enable_event_inject) and lands in /bin. The macro
+# below only has to match wms_server for the headers shared by both ends; when
+# the GN arg is off this target is not built at all.
+
+executable("uinput") {
+  sources = [ "uinput_main.cpp" ]
+
+  include_dirs = [
+    ".",
+    "//foundation/systemabilitymgr/samgr_lite/interfaces/kits/samgr",
+    "//foundation/systemabilitymgr/samgr_lite/interfaces/kits/registry",
+    "//foundation/communication/ipc/interfaces/innerkits/c/ipc/include",
+    "//third_party/bounds_checking_function/include",
+  ]
+
+  deps = [
+    "//foundation/communication/ipc/interfaces/innerkits/c/ipc:ipc_single",
+    "//foundation/systemabilitymgr/samgr_lite/samgr",
+    "//third_party/bounds_checking_function:libsec_shared",
+  ]
+
+  defines = [ "ENABLE_EVENT_INJECT=1" ]
+
+  cflags = [ "-Wall" ]
+  cflags_cc = cflags
+}
+
+# Render fps query front end of the wms server. Same IPC client shape as
+# uinput, but it takes no argument and prints the value itself, so the result
+# reaches the caller's terminal through hdc shell.
+#
+# It is added to the features of window_manager_lite in the top level BUILD.gn
+# (behind window_manager_lite_enable_fps_query) and lands in /bin. When the GN
+# arg is off this target is not built at all.
+
+executable("fps_query") {
+  sources = [ "fps_query_main.cpp" ]
+
+  include_dirs = [
+    ".",
+    "//foundation/systemabilitymgr/samgr_lite/interfaces/kits/samgr",
+    "//foundation/systemabilitymgr/samgr_lite/interfaces/kits/registry",
+    "//foundation/communication/ipc/interfaces/innerkits/c/ipc/include",
+    "//third_party/bounds_checking_function/include",
+  ]
+
+  deps = [
+    "//foundation/communication/ipc/interfaces/innerkits/c/ipc:ipc_single",
+    "//foundation/systemabilitymgr/samgr_lite/samgr",
+    "//third_party/bounds_checking_function:libsec_shared",
+  ]
+
+  defines = [ "ENABLE_FPS_QUERY=1" ]
+
+  cflags = [ "-Wall" ]
+  cflags_cc = cflags
+}

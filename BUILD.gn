@@ -13,11 +13,22 @@ import("//build/lite/config/component/lite_component.gni")
 import("//build/lite/ndk/ndk.gni")
 import("//drivers/peripheral/input/input.gni")
 
+declare_args() {
+  window_manager_lite_enable_event_inject = false
+  window_manager_lite_enable_fps_query = false
+}
+
 lite_component("window_manager_lite") {
   features = [
     ":wms_server",
     ":wms_client",
   ]
+  if (window_manager_lite_enable_event_inject) {
+    features += [ "tool:uinput" ]
+  }
+  if (window_manager_lite_enable_fps_query) {
+    features += [ "tool:fps_query" ]
+  }
   public_deps = [ ":wms_client" ]
 }
 
@@ -48,7 +59,7 @@ shared_library("wms_client") {
     "frameworks/wms/lite_wms_client.cpp",
   ]
   deps = commonDeps
-  public_deps = [ "//foundation/graphic/surface_lite:surface_lite" ]
+  public_deps = [ "//foundation/graphic/surface_lite" ]
   public_configs = [ ":wms_public_config" ]
   ldflags = [ "-lstdc++" ]
   cflags = [ "-Wall" ]
@@ -77,6 +88,16 @@ executable("wms_server") {
     "services/wms/samgr_wms.cpp",
     "services/wms/wms.cpp",
   ]
+
+  # Event injection sources are only compiled when the GN arg is on. With the
+  # arg off, none of this feature (sources, include path, macro) is part of the
+  # build, so the produced wms_server is identical to the one without the patch.
+  if (window_manager_lite_enable_event_inject) {
+    sources += [
+      "tool/command_runner.cpp",
+      "tool/uinput_command.cpp",
+    ]
+  }
   include_dirs = [
     "frameworks/ims",
     "interfaces/innerkits",
@@ -86,6 +107,15 @@ executable("wms_server") {
     "//drivers/peripheral/input/interfaces/include",
     "//third_party/FreeBSD/sys/dev/evdev",
   ]
+  if (window_manager_lite_enable_event_inject) {
+    include_dirs += [ "tool" ]
+  }
+  if (window_manager_lite_enable_fps_query) {
+    include_dirs += [
+      "tool",
+      "services/wms",
+    ]
+  }
   ldflags = [
     "-lstdc++",
     "-lpthread",
@@ -95,15 +125,25 @@ executable("wms_server") {
     "-ldisplay_layer",
   ]
   deps = [
-    "//base/security/permission_lite/services/pms_client:pms_client",
+    "//base/security/permission_lite/services/pms_client",
     "//drivers/peripheral/input/hal:hdi_input",
     "//foundation/graphic/graphic_utils_lite:lite_graphic_hals",
   ]
   deps += commonDeps
   cflags = [ "-Wall" ]
   cflags_cc = cflags
+  defines = []
+  if (window_manager_lite_enable_event_inject) {
+    defines += [ "ENABLE_EVENT_INJECT=1" ]
+  }
+  if (window_manager_lite_enable_fps_query) {
+    defines += [ "ENABLE_FPS_QUERY=1" ]
+
+    # The unified HiLog macro is used because ENABLE_GRAPHIC_LOG is off in this product.
+    deps += [ "//base/hiviewdfx/hilog_lite/frameworks/featured:hilog_shared" ]
+  }
   if (drivers_peripheral_input_feature_hotplug_safe_remove) {
-    defines = [ "DRIVERS_PERIPHERAL_INPUT_FEATURE_HOTPLUG_SAFE_REMOVE" ]
+    defines += [ "DRIVERS_PERIPHERAL_INPUT_FEATURE_HOTPLUG_SAFE_REMOVE" ]
   }
 
   sources += imsSources

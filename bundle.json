@@ -12,7 +12,10 @@
   "component": {
     "name": "window_manager_lite",
     "subsystem": "window",
-    "features": [],
+    "features": [
+      "window_manager_lite_enable_event_inject",
+      "window_manager_lite_enable_fps_query"
+    ],
     "adapted_system_type": [ "small" ],
     "rom": "110KB",
     "ram": "~50KB",
