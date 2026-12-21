@@ -20,6 +20,17 @@
 #include "gfx_utils/pixel_format_utils.h"
 #include "securec.h"
 
+#if ENABLE_FPS_QUERY
+// GRAPHIC_LOGI is compiled out here (ENABLE_GRAPHIC_LOG is 0), so print through
+// the unified HiLog macro; same domain as graphic logs so both can be filtered
+// together.
+#include "log.h"
+#undef LOG_DOMAIN
+#undef LOG_TAG
+#define LOG_DOMAIN 0xD001400
+#define LOG_TAG "WMSFps"
+#endif
+
 namespace OHOS {
 namespace {
 #define EXPAND_RECT(x) x.GetLeft(), x.GetTop(), x.GetRight(), x.GetBottom()
@@ -504,7 +515,55 @@ void LiteWM::ProcessUpdates()
     if (needFlush) {
         LcdFlush();
     }
+
+#if ENABLE_FPS_QUERY
+    if (needFlush) {
+        fpsFrameCount_++;
+    }
+    SettleFps();
+#endif
 }
+
+#if ENABLE_FPS_QUERY
+namespace {
+// Frames flushed in a one-second window; the count is the render fps.
+constexpr int64_t FPS_STAT_PERIOD_MS = MS_PER_SECOND;
+constexpr uint32_t FPS_STEADY_LOG_PERIOD = 5;  // heartbeat every 5 windows = 5s
+}
+
+void LiteWM::SettleFps()
+{
+    struct timeval now;
+    (void)gettimeofday(&now, nullptr);
+    if (!fpsTimeInited_) {
+        // Start the window at the first settle, not at construction (epoch time).
+        fpsLastTime_ = now;
+        fpsTimeInited_ = true;
+        return;
+    }
+    int64_t nowMs = static_cast<int64_t>(now.tv_sec) * MS_PER_SECOND +
+                    static_cast<int64_t>(now.tv_usec) / US_PER_MILLISECOND;
+    int64_t lastMs = static_cast<int64_t>(fpsLastTime_.tv_sec) * MS_PER_SECOND +
+                     static_cast<int64_t>(fpsLastTime_.tv_usec) / US_PER_MILLISECOND;
+    int64_t elapsedMs = nowMs - lastMs;
+    if (elapsedMs >= FPS_STAT_PERIOD_MS) {
+        // The window is one second, so the frame count is the fps.
+        uint32_t currentFps = static_cast<uint32_t>(fpsFrameCount_);
+        fpsRenderValue_ = currentFps;
+        fpsFrameCount_ = 0;
+        fpsLastTime_ = now;
+
+        if (currentFps != fpsLastLogged_) {
+            fpsLastLogged_ = currentFps;
+            fpsSteadyTicks_ = 0;
+            HILOG_INFO(LOG_CORE, "renderFps=%{public}u", currentFps);
+        } else if (++fpsSteadyTicks_ >= FPS_STEADY_LOG_PERIOD) {
+            fpsSteadyTicks_ = 0;
+            HILOG_INFO(LOG_CORE, "renderFps=%{public}u(steady)", currentFps);
+        }
+    }
+}
+#endif
 
 void LiteWM::DrawRegion(const ListNode<LiteWindow*>* winNode, int16_t x1, int16_t y1, int16_t x2, int16_t y2)
 {

@@ -16,6 +16,25 @@
 #include <ohos_errno.h>
 #include <ohos_init.h>
 
+#if ENABLE_EVENT_INJECT || ENABLE_FPS_QUERY
+#include <stdint.h>
+
+#include "serializer.h"
+#include "wms_command_ipc.h"
+#endif
+
+#if ENABLE_EVENT_INJECT
+#include <stddef.h>
+
+#include "command_runner.h"
+#include "uinput_command.h"
+#include "securec.h"
+#endif
+
+#if ENABLE_FPS_QUERY
+#include "lite_wm.h"
+#endif
+
 #include "feature.h"
 #include "gfx_utils/graphic_log.h"
 #include "input_event_client_proxy.h"
@@ -65,8 +84,60 @@ static TaskConfig GetTaskConfig(Service* service)
     return config;
 }
 
+#if ENABLE_EVENT_INJECT
+// Runs one command line that arrived over IPC inside this (the wms server)
+// process, through the same split / dispatch code the command tools use.
+static int32 InvokeExecCommand(IpcIo* req, IpcIo* reply)
+{
+    int32_t result = WMS_COMMAND_RESULT_FAIL;
+    // Reset even when the request is malformed, so the reply always carries
+    // exactly one command's text (possibly empty).
+    ResetCommandOutput();
+    if (req != nullptr) {
+        size_t len = 0;
+        uint8_t* data = ReadString(req, &len);
+        if ((data != nullptr) && (len > 0) && (len < WMS_COMMAND_LINE_MAX_LEN)) {
+            char line[WMS_COMMAND_LINE_MAX_LEN] = {0};
+            // RunCommandLine tokenizes in place, so it gets this private copy
+            // rather than the shared IpcIo buffer.
+            if (memcpy_s(line, sizeof(line), data, len) == EOK) {
+                result = (RunCommandLine(line) == 0) ? WMS_COMMAND_RESULT_OK : WMS_COMMAND_RESULT_FAIL;
+            }
+        }
+    }
+    if (reply != nullptr) {
+        (void)WriteInt32(reply, result);
+        // Same text the server just printed on the board console. The client
+        // echoes it, so `hdc shell "uinput ..."` shows ok:/fail: as well.
+        (void)WriteString(reply, GetCommandOutput());
+    }
+    return EC_SUCCESS;
+}
+#endif
+
+#if ENABLE_FPS_QUERY
+static int32 InvokeQueryFps(IpcIo* reply)
+{
+    if (reply != nullptr) {
+        (void)WriteInt32(reply, EC_SUCCESS);
+        (void)WriteUint32(reply, LiteWM::GetInstance()->GetRenderFps());
+    }
+    return EC_SUCCESS;
+}
+#endif
+
 static int32 Invoke(IServerProxy* iProxy, int funcId, void* origin, IpcIo* req, IpcIo* reply)
 {
+#if ENABLE_EVENT_INJECT
+    if (funcId == LITEIMS_EXEC_COMMAND) {
+        return InvokeExecCommand(req, reply);
+    }
+#endif
+#if ENABLE_FPS_QUERY
+    if (funcId == LITEIMS_QUERY_FPS) {
+        return InvokeQueryFps(reply);
+    }
+#endif
     InputEventClientProxy::GetInstance()->ClientRequestHandle(funcId, origin, req, reply);
     return EC_SUCCESS;
 }

@@ -29,8 +29,7 @@ extern "C" void UI_WEAK_SYMBOL HOS_SystemInit(void)
 }
 
 namespace {
-constexpr uint16_t US_PER_MILLISECOND = 1000;
-constexpr uint16_t WMS_MAIN_TASK_PERIOD_IN_US = OHOS::WMS_MAIN_TASK_PERIOD * US_PER_MILLISECOND;
+constexpr uint16_t WMS_MAIN_TASK_PERIOD_IN_US = OHOS::WMS_MAIN_TASK_PERIOD * OHOS::US_PER_MILLISECOND;
 }
 
 int main()

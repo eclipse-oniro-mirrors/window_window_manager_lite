@@ -18,6 +18,14 @@
 
 #include <pthread.h>
 
+#include "lite_wm_type.h"
+
+#if ENABLE_FPS_QUERY
+#include <sys/time.h>
+
+#include <atomic>
+#endif
+
 #include "surface.h"
 
 #include "gfx_utils/geometry2d.h"
@@ -145,6 +153,33 @@ private:
 
     // Store window ID by bit
     uint32_t winIdStorage;
+
+#if ENABLE_FPS_QUERY
+public:
+    /**
+     * @brief Get render fps counted in the last statistical period.
+     * @return Render fps of the last statistical period, 0 when screen is idle
+     */
+    uint32_t GetRenderFps()
+    {
+        return fpsRenderValue_;
+    }
+
+private:
+    void SettleFps();
+    // Fps statistics. fpsFrameCount_ / fpsLastTime_ are only touched by the
+    // main task; fpsRenderValue_ is atomic because the query runs on the IMS
+    // task thread.
+    uint32_t fpsFrameCount_ = 0;
+    struct timeval fpsLastTime_ = {};
+    bool fpsTimeInited_ = false;
+    std::atomic<uint32_t> fpsRenderValue_{0};
+
+    // Hilog de-dup and heartbeat: log on value change, then one line per
+    // FPS_STEADY_LOG_PERIOD windows while the value stays the same.
+    uint32_t fpsLastLogged_ = 0xFFFFFFFFu;  // first settled value always logs
+    uint32_t fpsSteadyTicks_ = 0;
+#endif
 };
 }
 #endif
